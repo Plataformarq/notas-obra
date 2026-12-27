@@ -238,7 +238,13 @@ const fazLevNota=()=>{const p=S.draft.split(/nova nota[\s,.:;]*|\n+/i).map(t=>t.
 const A={
 modoVisita:()=>{entra(esc2);draw(1)},modoLev:()=>{entra(lvde(esc2));draw(1)},
 chip:v=>{S.esp=espDe(S,S.esp)===v?'':v;$('esp').value=S.esp;$('chips').innerHTML=chips();save()},
-levLote:()=>{delete S.lote;draw()},levGal:()=>$('file').click(),levNota:()=>{const q=fazLevNota();if(!q)return toast('Escreve ou dita primeiro a nota.');draw();toast(q>1?q+' notas guardadas':'Nota guardada')},
+levLote:()=>{delete S.lote;draw()},fundo:async()=>{const b=await bgf();if(!b||aPrep)return;if(!navigator.onLine)return toast('Sem rede. As fotografias ficam guardadas no telemóvel.');aPrep=true;
+ try{const l=[],ids=situacao().fs.slice(0,150);for(const id of ids){toast(`A preparar ${l.length+1} de ${ids.length}. Não feches a app.`);const f=await tx('fotos','readonly',l=>l.get(id));if(!f?.blob||f.est!=='tel')continue;const t='text/plain;charset=utf-8';l.push(new Request(SERV+'?f='+id,{method:'POST',headers:{'Content-Type':t},body:new Blob([JSON.stringify({action:'foto',token:G.tok,id,sha:f.sha}).slice(0,-1)+',"b64":"',await b64(f.blob),'"}'],{type:t})}))}
+  if(l.length){await b.fetch(`fotos-${l.length}-${Date.now()}`,l,{title:'Notas de obra: a enviar '+(l.length===1?'1 fotografia':l.length+' fotografias'),icons:[{src:'icone-192.png',sizes:'192x192',type:'image/png'}]});fundo=l.length;toast('Já podes desligar o ecrã. O progresso aparece nas notificações.')}}
+ catch(e){console.warn('segundo plano:',e.message);negado=true;podeFundo=false;toast('O telemóvel não deixou enviar em segundo plano. Mantém a app aberta.')}
+ aPrep=false;estadoUI();marcaEnvio(500)},
+fundoPara:async()=>{const b=await bgf();if(b)for(const i of await b.getIds())await(await b.get(i))?.abort();await verFundo(1);estadoUI();marcaEnvio(500)},
+levGal:()=>$('file').click(),levNota:()=>{const q=fazLevNota();if(!q)return toast('Escreve ou dita primeiro a nota.');draw();toast(q>1?q+' notas guardadas':'Nota guardada')},
 levFim:()=>{fazLevNota();S.fechada=true;draw(1);toast('Levantamento terminado')},levReabrir:()=>{S.fechada=false;draw(1)},
 levNovo:()=>{S={...S,vid:uid(),vis:S.vis+1,data:iso(0),fechada:false,esp:'',draft:'',notas:[],hist:[{vid:S.vid,tipo:'lev',fechada:true,vis:S.vis,data:S.data,notas:S.notas},...S.hist]};draw(1)},
 verLev:v=>{const[a,b]=v.split(':');vn=false;vl=+a;vi=+b;ver()},
@@ -299,26 +305,32 @@ document.addEventListener('change',e=>{const t=e.target,c=t.dataset.c;
 $('dlg').addEventListener('cancel',e=>{if(e.target===$('dlg')){e.preventDefault();A.sair()}});$('cd').addEventListener('close',para);$('cd').addEventListener('cancel',e=>{e.preventDefault();A.camFim()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&str)$('cd').close()});
 
 // ── Enviar para o gabinete quando há rede ──
-let aEnviar=false,outra=false,relogio=0,problema='';
+let aEnviar=false,outra=false,relogio=0,problema='',falhas=0;
 const api=async o=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),120000);try{const r=await fetch(SERV,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o),signal:c.signal});if(!r.ok)throw Error('servidor '+r.status);return await r.json()}finally{clearTimeout(t)}};
 const pede=async o=>{const j=await api({...o,token:G.tok});if(j.error==='auth'){G.tok='';save();throw Error('auth')}if(!j.success)throw Error(j.error||'resposta inválida');return j};
 const marcaTxt=t=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}return(a>>>0).toString(36)+(b>>>0).toString(36)+t.length};
 const visitas=()=>Object.entries(mem).flatMap(([n,s])=>[s,...s.hist].filter(v=>v.notas.length||G.v[v.vid]).map(v=>{const d={vid:v.vid,obra:n.slice(0,3),...(n.endsWith('-L')?{tipo:'lev'}:{}),vis:v.vis,data:v.data,fechada:!!v.fechada,notas:v.notas.map(x=>({id:x.id,t:x.t,...(n.endsWith('-L')?{esp:x.esp||''}:{}),tipo:x.tipo,dec:x.dec,age:x.age,prazo:x.prazo,custo:x.custo,ver:x.ver,sala:!!x.sala,h:x.h||'',fotos:(s.fot[x.id]||[]).map(f=>FD.get(f)).filter(Boolean).map(f=>({id:f.id,ext:f.ext,sha:f.sha}))})),pend:v===s?s.pend:[]};return{d,k:marcaTxt(JSON.stringify(d))}}));
 const situacao=()=>{const l=visitas(),fs=new Set(l.flatMap(x=>x.d.notas.flatMap(n=>n.fotos.map(f=>f.id))));return{l,vs:l.filter(x=>G.v[x.d.vid]?.k!==x.k),fs:[...fs].filter(f=>FD.get(f).est==='tel'),nas:l.every(x=>(G.v[x.d.vid]?.nas||0)>=(G.v[x.d.vid]?.rev||0))&&[...fs].every(f=>FD.get(f).est==='nas')}};
 const estadoUI=()=>{const e=$('est');if(!e)return;const x=situacao(),nf=x.fs.length,falta=[x.vs.length?'notas':'',nf?(nf===1?'1 fotografia':nf+' fotografias'):''].filter(Boolean);
- e.innerHTML=falhou?'<b class="red">Não consegui guardar neste telemóvel. Liberta espaço antes de continuar.</b>':!G.tok?'Está tudo guardado no telemóvel, mas não segue para o gabinete. <button class="txt" data-a="reentra">Escrever o código</button>':!x.l.length?'':falta.length?`${cap(lista(falta))} por enviar. ${!navigator.onLine?'Sem rede: fica guardado no telemóvel.':problema?'Não consegui enviar, volto a tentar.':nf>9?'A enviar… Mantém a app aberta até acabar.':'A enviar…'}`:x.nas?'Tudo guardado no gabinete.':'Enviado. Falta a cópia para o gabinete.'};
+ e.innerHTML=falhou?'<b class="red">Não consegui guardar neste telemóvel. Liberta espaço antes de continuar.</b>':!G.tok?'Está tudo guardado no telemóvel, mas não segue para o gabinete. <button class="txt" data-a="reentra">Escrever o código</button>':!x.l.length?'':falta.length?`${cap(lista(falta))} por enviar. ${!navigator.onLine?'Sem rede: fica guardado no telemóvel.':problema?'Não consegui enviar, volto a tentar.':fundo?'A enviar em segundo plano: podes desligar o ecrã. <button class="txt" data-a="fundoPara">Enviar aqui</button>':nf>4&&podeFundo&&!aPrep&&!x.vs.length?'A enviar… <button class="txt" data-a="fundo">Enviar com o ecrã desligado</button>':nf>9?'A enviar… Mantém a app aberta até acabar.':'A enviar…'}`:x.nas?'Tudo guardado no gabinete.':'Enviado. Falta a cópia para o gabinete.'};
 const marcaEnvio=(ms=4000)=>{if(!bd)return;clearTimeout(relogio);relogio=setTimeout(envia,ms)};
 const mudaFoto=async(id,m)=>{await tx('fotos','readwrite',l=>{const q=l.get(id);q.onsuccess=()=>{if(q.result)l.put({...q.result,...m})}});Object.assign(FD.get(id),m)};
 const b64=b=>new Promise((ok,no)=>{const l=new FileReader;l.onload=()=>ok(l.result.slice(l.result.indexOf(',')+1));l.onerror=()=>no(l.error);l.readAsDataURL(b)});
-async function envia(){if(aEnviar){outra=true;return}if(!G.tok||!SERV||!navigator.onLine){estadoUI();return}aEnviar=true;outra=false;clearTimeout(relogio);let luz=null;
- try{const x=situacao();if(x.fs.length>9)luz=await navigator.wakeLock?.request('screen').catch(()=>null);
-  // Primeiro as notas, depois as fotografias, uma a uma: se falhar a meio, continua daí
+// Segundo plano (só no Chrome do Android e do computador): o sistema envia as fotografias mesmo com o ecrã desligado; o sw.js marca as que chegaram
+let fundo=0,podeFundo=false,negado=false,aPrep=false;
+const bgf=async()=>{try{return(await navigator.serviceWorker?.getRegistration())?.backgroundFetch}catch{}};
+const verFundo=async t=>{const b=await bgf();podeFundo=!!b&&!negado;let n=0;if(b)for(const i of await b.getIds()){const r=await b.get(i);if(r&&!r.result)n+=+i.split('-')[1]}
+ if(t||n||fundo)for(const f of FD.values())if(f.est==='tel'){const x=await tx('fotos','readonly',l=>l.get(f.id));if(x)f.est=x.est}fundo=n};
+navigator.serviceWorker?.addEventListener('message',async e=>{if(e.data==='fundo'&&bd){await verFundo(1).catch(()=>{});estadoUI();marcaEnvio(1000)}});
+async function envia(){if(aEnviar){outra=true;return}if(!G.tok||!SERV||!navigator.onLine){estadoUI();return}aEnviar=true;outra=false;problema='';clearTimeout(relogio);let luz=null;
+ try{await verFundo();const x=situacao();if(x.fs.length>9)luz=await navigator.wakeLock?.request('screen').catch(()=>null);
+  // Primeiro as notas, depois as fotografias, três de cada vez: se falhar a meio, continua daí
   for(const{d,k}of x.vs){const rev=(G.v[d.vid]?.rev||0)+1,j=await pede({action:'visita',rev,dados:d});if(j.rev!==rev){G.v[d.vid]={...G.v[d.vid],rev:j.rev};outra=true}else G.v[d.vid]={...G.v[d.vid],rev,k};await põe('geral',JSON.parse(JSON.stringify(G)));estadoUI()}
-  for(const id of x.fs){const f=await tx('fotos','readonly',l=>l.get(id));if(!f?.blob)continue;await pede({action:'foto',id,sha:f.sha,b64:await b64(f.blob)});await mudaFoto(id,{est:'env'});estadoUI()}
+  const fila=fundo?[]:[...x.fs];let mal=null;const manda=async()=>{while(fila.length&&!mal&&!aPrep){const id=fila.shift();try{const f=await tx('fotos','readonly',l=>l.get(id));if(!f?.blob)continue;await pede({action:'foto',id,sha:f.sha,b64:await b64(f.blob)});await mudaFoto(id,{est:'env'});falhas=0;estadoUI()}catch(e){mal=mal||e}}};await Promise.all([manda(),manda(),manda()]);if(mal)throw mal;
   if(x.l.length&&!situacao().nas){const j=await pede({action:'estado'});for(const[v,rev]of Object.entries(j.visitas))if(G.v[v])G.v[v].nas=rev;for(const id of j.fotos)if(FD.get(id)?.est==='env')await mudaFoto(id,{est:'nas'});await põe('geral',JSON.parse(JSON.stringify(G)))}
-  problema=''}
- catch(e){problema=e.message;if(e.message!=='auth')console.warn('envio:',e.message)}
- luz?.release().catch(()=>{});aEnviar=false;estadoUI();relogio=setTimeout(envia,outra?1000:60000)}
+  falhas=0}
+ catch(e){problema=e.message;falhas++;if(e.message!=='auth')console.warn('envio:',e.message)}
+ luz?.release().catch(()=>{});aEnviar=false;estadoUI();relogio=setTimeout(envia,problema?Math.min(60000,2500*2**falhas):outra?1000:60000)}
 // Obras, próximas visitas e contactos vêm do gabinete; o que há no telemóvel continua a servir sem rede
 const chave=c=>c.e+'|'+c.m.toLowerCase();
 const juntaServ=o=>{if(!o.cont)return;const s=o===O?S:le(o),a=new Map(s.cont.map(c=>[chave(c),c]));s.cont=[...o.cont.map(c=>({id:a.get(chave(c))?.id??s.cseq++,...c,on:a.get(chave(c))?.on??true,s:1})),...s.cont.filter(c=>!c.s&&!o.cont.some(x=>chave(x)===chave(c)))]};
