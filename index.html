@@ -9,16 +9,16 @@
 <meta name="theme-color" content="#0d0d0d">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Obra">
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icone-180.png"><link rel="icon" href="icone-192.png">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wdth,wght@75..100,400..700&display=swap">
 <style>
 :root{--bg:#fff;--page:#e9e9e9;--ink:#0d0d0d;--mut:#4d4d4d;--line:#d6d6d6;--soft:#f0f0f0;--inv:#fff;--red:#b3261a;color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--page:#000;--ink:#fff;--mut:#bdbdbd;--line:#3a3a3a;--soft:#1f1f1f;--inv:#0d0d0d;--red:#ff8f80;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#000;--page:#000;--ink:#fff;--mut:#bdbdbd;--line:#3a3a3a;--soft:#1f1f1f;--inv:#0d0d0d;--red:#ff8f80;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;overflow:hidden}
 body{margin:0;overflow-wrap:anywhere;background:var(--page);color:var(--ink);font:17px/1.45 Roboto,system-ui,sans-serif}
-#app{height:100%;max-width:620px;margin:auto;display:flex;flex-direction:column;background:var(--bg)}
+#app{position:fixed;inset:var(--topo,0px) 0 auto;height:var(--alt,100%);max-width:620px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg)}
 header{background:#0d0d0d;color:#fff;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid #3a3a3a}
 .logo{width:40px;height:44px;display:grid;place-items:center;flex:none}
 .logo::after{content:"";width:40px;height:40px;background:#fff;-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat}
@@ -38,7 +38,8 @@ header button{background:none;border-color:#8a8a8a;color:#fff}#tr{border:0;paddi
 .passos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:18px}.passos button{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px;font-size:15px}main .passos button[aria-pressed=true]{background:none;box-shadow:none;border-bottom:4px solid var(--ink)}
 .pess summary{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:18px}.pess summary::after{content:"+";font-size:24px;line-height:1;order:3}.pess[open] summary::after{content:"−"}.pess summary .m{margin-left:auto}.dest{margin-bottom:10px}
 .quem{display:grid;gap:10px;margin-top:20px}.quem button{min-height:72px;font-size:20px;font-weight:700}
-main{flex:1;overflow-y:auto;padding:16px 16px 28px}
+main{flex:1;min-height:0;overflow-y:auto;padding:16px 16px 28px}#busca{scroll-margin-top:12px}#achados.cheio{min-height:var(--alt,100vh)}
+@media(max-height:500px){#app:has(textarea:focus,input:focus) nav{display:none}}
 h2{font-size:28px;line-height:1.1;margin:4px 0 8px}h3{font-size:15px;font-weight:700;margin:26px 0 0;padding-bottom:8px;border-bottom:2px solid var(--ink)}
 p{margin:0 0 12px}.m{color:var(--mut);font-size:15px}.red{color:var(--red);font-weight:700}
 button,select,input,textarea{font:inherit;color:inherit}
@@ -320,6 +321,11 @@ copiar:()=>navigator.clipboard.writeText($('txt').textContent).then(()=>toast('T
 const juntaLote=async(f,ob)=>{const est=()=>mesma(O,ob)?S:le(ob),esp=est().esp||'',tem=new Set(est().notas.flatMap(n=>est().fot[n.id]||[]).map(i=>FD.get(i)?.sha));let q=0,mau=0,rep=0;aJuntar=true;est().lote=f.length;for(const b of f){toast(`A guardar ${q+mau+rep+1} de ${f.length}. Não feches a app.`);try{const u=await guardaFoto(b,tem);if(u){chegaLev([u],ob,esp);q++}else rep++}catch(e){console.error(e);mau++}}aJuntar=false;if(!mau)delete est().lote;if(mesma(O,ob))save();else põe('obra-'+K(ob),JSON.parse(JSON.stringify(le(ob))));tiras();if(mesma(O,ob)&&!$('dlg').open&&!$('ver').open)draw();toast((mau?`${q} guardadas, ${mau} falharam. O telemóvel pode estar sem espaço.`:q===1?'1 fotografia guardada':q+' fotografias guardadas')+(rep?`. ${rep===1?'1 repetida não entrou':rep+' repetidas não entraram'}`:''))};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v,b)});
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)e.target.open?ab.add(k):ab.delete(k)},true);
+// A página ocupa só o que o teclado deixa à vista. No Android o ecrã encolhia e ainda deslizava para cima, e ficava uma faixa cinzenta
+const vv=window.visualViewport,aBusca=()=>{if(document.activeElement?.id==='busca'){$('achados').classList.add('cheio');$('busca').scrollIntoView({block:'start'})}};
+const ajusta=()=>{if(!vv||vv.scale>1.01)return;const r=document.documentElement.style,h=Math.round(vv.height)+'px',m=r.getPropertyValue('--alt')!==h;r.setProperty('--alt',h);r.setProperty('--topo',Math.round(vv.offsetTop)+'px');if(m)aBusca()};
+vv?.addEventListener('resize',ajusta);vv?.addEventListener('scroll',ajusta);ajusta();
+document.addEventListener('focusin',e=>{if(e.target.id==='busca')aBusca()});
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='draft')S.draft=e.target.value;else if(i==='esp'){S.esp=e.target.value;$('chips').innerHTML=chips()}else if(i==='prox')S.prox=e.target.value;else if(i==='busca'){busca=e.target.value;procura();return}else return;save()});
 document.addEventListener('change',e=>{const t=e.target,c=t.dataset.c;
  if(t.id==='file'){const f=[...t.files],ob=O;t.value='';if(ob?.lv){if(aJuntar)toast('Espera que acabe o lote anterior.');else if(f.length)juntaLote(f,ob);return}toast('A guardar as fotografias…');juntaFotos(f).then(l=>{chegam(l,false,null,ob);if(l.length===f.length)$('toast').hidden=true})}
