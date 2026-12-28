@@ -18,6 +18,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;overflow:hidden}
 body{margin:0;overflow-wrap:anywhere;background:var(--page);color:var(--ink);font:17px/1.45 Roboto,system-ui,sans-serif}
+@media(max-width:620px){html,body{background:var(--bg)}}
 #app{position:fixed;inset:var(--topo,0px) 0 auto;height:var(--alt,100%);max-width:620px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg)}
 header{background:#0d0d0d;color:#fff;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid #3a3a3a}
 .logo{width:40px;height:44px;display:grid;place-items:center;flex:none}
@@ -323,8 +324,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)e.target.open?ab.add(k):ab.delete(k)},true);
 // A página ocupa só o que o teclado deixa à vista. No Android o ecrã encolhia e ainda deslizava para cima, e ficava uma faixa cinzenta
 const vv=window.visualViewport,aBusca=()=>{if(document.activeElement?.id==='busca'){$('achados').classList.add('cheio');$('busca').scrollIntoView({block:'start'})}};
-const ajusta=()=>{if(!vv||vv.scale>1.01)return;const r=document.documentElement.style,h=Math.round(vv.height)+'px',m=r.getPropertyValue('--alt')!==h;r.setProperty('--alt',h);r.setProperty('--topo',Math.round(vv.offsetTop)+'px');if(m)aBusca()};
-vv?.addEventListener('resize',ajusta);vv?.addEventListener('scroll',ajusta);ajusta();
+// Uma diferença pequena não é o teclado: é a barra do Android, que o Chrome desconta duas vezes. Aí vale a altura toda da janela
+const ajusta=()=>{if(!vv||vv.scale>1.01)return;const r=document.documentElement.style,resto=innerHeight-vv.height-vv.offsetTop,cheio=resto<120,h=Math.round(cheio?innerHeight:vv.height)+'px',m=r.getPropertyValue('--alt')!==h;r.setProperty('--alt',h);r.setProperty('--topo',(cheio?0:Math.round(vv.offsetTop))+'px');if(m)aBusca()};
+addEventListener('resize',ajusta);vv?.addEventListener('resize',ajusta);vv?.addEventListener('scroll',ajusta);ajusta();
 document.addEventListener('focusin',e=>{if(e.target.id==='busca')aBusca()});
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='draft')S.draft=e.target.value;else if(i==='esp'){S.esp=e.target.value;$('chips').innerHTML=chips()}else if(i==='prox')S.prox=e.target.value;else if(i==='busca'){busca=e.target.value;procura();return}else return;save()});
 document.addEventListener('change',e=>{const t=e.target,c=t.dataset.c;
